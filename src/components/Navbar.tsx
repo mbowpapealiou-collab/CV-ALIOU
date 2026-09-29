@@ -20,6 +20,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   const { photoUrl } = useProfilePhoto();
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
 
   useEffect(() => {
     // Strip any hash from the URL to keep the address bar clean (e.g. www.cvaliou.com without /#hero)
@@ -73,12 +78,12 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex items-center gap-3 group cursor-pointer"
         >
           <div className="relative">
-            {photoUrl ? (
+            {photoUrl && !imgError ? (
               <img
                 src={photoUrl}
                 alt="Aliou Mbow"
                 className="w-11 h-11 rounded-full object-cover object-top ring-2 ring-orange-500/80 shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform"
-                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
               />
             ) : (
               <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 p-0.5 shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform flex items-center justify-center">

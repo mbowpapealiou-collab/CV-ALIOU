@@ -1,5 +1,10 @@
 import { useState, useEffect } from 'react';
-import { personalInfo as defaultPersonalInfo, experiencesData as defaultExperiences, projectsData as defaultProjects, skillsData as defaultSkills } from '../data/portfolioData';
+import {
+  personalInfo as defaultPersonalInfo,
+  experiencesData as defaultExperiences,
+  projectsData as defaultProjects,
+  skillsData as defaultSkills,
+} from '../data/portfolioData';
 import { PersonalInfo, Experience, Project, SkillCategory } from '../types';
 
 const PERSONAL_STORAGE_KEY = 'aliou_content_personal';
@@ -9,22 +14,90 @@ const SKILLS_STORAGE_KEY = 'aliou_content_skills';
 const CONTENT_EVENT = 'aliou_content_updated';
 
 const BACKEND_FALLBACK_URL = 'https://ais-pre-hbn74f6nh5h5hqlnlip7i6-905892281788.europe-west2.run.app';
+const CLOUD_KV_APP_KEY = 'jjjl9fer';
+const CLOUD_CONTENT_KEY = 'aliou_portfolio_content_v2';
 
-async function fetchContentApi(endpoint: string, options?: RequestInit): Promise<Response> {
+async function fetchContentApi(endpoint: string, options?: RequestInit): Promise<Response | null> {
   try {
-    const res = await fetch(endpoint, options);
-    if (res.ok || res.status !== 404) {
+    const res = await fetch(endpoint, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...(options?.headers || {}),
+      },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       return res;
     }
-  } catch (err) {
+  } catch {
     // Try fallback
   }
 
   try {
-    return await fetch(`${BACKEND_FALLBACK_URL}${endpoint}`, options);
-  } catch (err) {
-    throw err;
+    const res = await fetch(`${BACKEND_FALLBACK_URL}${endpoint}`, {
+      ...options,
+      headers: {
+        Accept: 'application/json',
+        ...(options?.headers || {}),
+      },
+    });
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
+      return res;
+    }
+  } catch {
+    // Fallback unavailable
   }
+
+  return null;
+}
+
+async function pushContentToCloud(): Promise<void> {
+  try {
+    const payload = {
+      personalInfo: getStoredPersonalInfo(),
+      experiences: getStoredExperiences(),
+      projects: getStoredProjects(),
+      skills: getStoredSkills(),
+      updatedAt: Date.now(),
+    };
+    const res = await fetch('https://bytebin.lucko.me/post', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.key) {
+      await fetch(
+        `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${CLOUD_KV_APP_KEY}/${CLOUD_CONTENT_KEY}/${data.key}`,
+        { method: 'POST', body: '' }
+      );
+    }
+  } catch {
+    // ignore
+  }
+}
+
+async function fetchContentFromCloud(): Promise<Record<string, any> | null> {
+  try {
+    const kvRes = await fetch(
+      `https://keyvalue.immanuel.co/api/KeyVal/GetValue/${CLOUD_KV_APP_KEY}/${CLOUD_CONTENT_KEY}?_t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (!kvRes.ok) return null;
+    const blobKey = (await kvRes.text()).replace(/^"+|"+$/g, '').trim();
+    if (!blobKey || blobKey === 'RESET' || blobKey.length < 5) return null;
+
+    const blobRes = await fetch(`https://bytebin.lucko.me/${blobKey}`);
+    if (blobRes.ok) {
+      return await blobRes.json();
+    }
+  } catch {
+    // ignore
+  }
+  return null;
 }
 
 // In-memory cache
@@ -41,7 +114,7 @@ export function getStoredPersonalInfo(): PersonalInfo {
       const parsed = JSON.parse(saved);
       return { ...defaultPersonalInfo, ...parsed };
     }
-  } catch (e) {
+  } catch {
     // fallback
   }
   return cachedPersonal;
@@ -56,7 +129,7 @@ export function getStoredExperiences(): Experience[] {
         return parsed;
       }
     }
-  } catch (e) {
+  } catch {
     // fallback
   }
   return cachedExperiences;
@@ -71,7 +144,7 @@ export function getStoredProjects(): Project[] {
         return parsed;
       }
     }
-  } catch (e) {
+  } catch {
     // fallback
   }
   return cachedProjects;
@@ -86,7 +159,7 @@ export function getStoredSkills(): SkillCategory[] {
         return parsed;
       }
     }
-  } catch (e) {
+  } catch {
     // fallback
   }
   return cachedSkills;
@@ -99,12 +172,14 @@ export async function savePersonalInfo(data: PersonalInfo): Promise<boolean> {
     localStorage.setItem(PERSONAL_STORAGE_KEY, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'personal', data } }));
 
-    // Sync to server so all visitors see updates
-    await fetchContentApi('/api/content/personal-info', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ personalInfo: data }),
-    });
+    await Promise.allSettled([
+      fetchContentApi('/api/content/personal-info', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ personalInfo: data }),
+      }),
+      pushContentToCloud(),
+    ]);
     return true;
   } catch (err) {
     console.warn('Sync server personal info failed:', err);
@@ -118,12 +193,14 @@ export async function saveExperiences(data: Experience[]): Promise<boolean> {
     localStorage.setItem(EXPERIENCES_STORAGE_KEY, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'experiences', data } }));
 
-    // Sync to server
-    await fetchContentApi('/api/content/experiences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ experiences: data }),
-    });
+    await Promise.allSettled([
+      fetchContentApi('/api/content/experiences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ experiences: data }),
+      }),
+      pushContentToCloud(),
+    ]);
     return true;
   } catch (err) {
     console.warn('Sync server experiences failed:', err);
@@ -137,12 +214,14 @@ export async function saveProjects(data: Project[]): Promise<boolean> {
     localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'projects', data } }));
 
-    // Sync to server
-    await fetchContentApi('/api/content/projects', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projects: data }),
-    });
+    await Promise.allSettled([
+      fetchContentApi('/api/content/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projects: data }),
+      }),
+      pushContentToCloud(),
+    ]);
     return true;
   } catch (err) {
     console.warn('Sync server projects failed:', err);
@@ -156,12 +235,14 @@ export async function saveSkills(data: SkillCategory[]): Promise<boolean> {
     localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(data));
     window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'skills', data } }));
 
-    // Sync to server
-    await fetchContentApi('/api/content/skills', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ skills: data }),
-    });
+    await Promise.allSettled([
+      fetchContentApi('/api/content/skills', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ skills: data }),
+      }),
+      pushContentToCloud(),
+    ]);
     return true;
   } catch (err) {
     console.warn('Sync server skills failed:', err);
@@ -183,7 +264,13 @@ export async function resetAllContent(): Promise<void> {
 
     window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'reset' } }));
 
-    await fetchContentApi('/api/content/reset', { method: 'POST' });
+    await Promise.allSettled([
+      fetchContentApi('/api/content/reset', { method: 'POST' }),
+      fetch(
+        `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${CLOUD_KV_APP_KEY}/${CLOUD_CONTENT_KEY}/RESET`,
+        { method: 'POST', body: '' }
+      ),
+    ]);
   } catch (err) {
     console.error('Erreur réinitialisation contenu:', err);
   }
@@ -196,9 +283,25 @@ export async function syncContentWithServer() {
   hasContentSynced = true;
 
   try {
-    const res = await fetchContentApi('/api/content');
-    if (res.ok) {
-      const data = await res.json();
+    const [serverRes, cloudData] = await Promise.all([
+      fetchContentApi('/api/content'),
+      fetchContentFromCloud(),
+    ]);
+
+    let serverData: Record<string, any> | null = null;
+    if (serverRes && serverRes.ok) {
+      try {
+        serverData = await serverRes.json();
+      } catch {
+        serverData = null;
+      }
+    }
+
+    const serverTs = Number(serverData?.updatedAt || 0);
+    const cloudTs = Number(cloudData?.updatedAt || 0);
+    const data = cloudTs > serverTs ? cloudData : serverData || cloudData;
+
+    if (data) {
       let hasUpdates = false;
 
       if (data.personalInfo) {
@@ -226,7 +329,7 @@ export async function syncContentWithServer() {
         window.dispatchEvent(new CustomEvent(CONTENT_EVENT, { detail: { type: 'sync' } }));
       }
     }
-  } catch (err) {
+  } catch {
     // silent catch
   }
 }

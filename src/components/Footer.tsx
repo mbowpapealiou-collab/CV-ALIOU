@@ -11,6 +11,11 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ isAdmin, onOpenAdmin }) => {
   const { personalInfo } = usePortfolioContent();
   const { photoUrl } = useProfilePhoto();
+  const [imgError, setImgError] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -26,12 +31,12 @@ export const Footer: React.FC<FooterProps> = ({ isAdmin, onOpenAdmin }) => {
           
           {/* Logo & Name with synchronized photo */}
           <div className="flex items-center gap-3">
-            {photoUrl ? (
+            {photoUrl && !imgError ? (
               <img
                 src={photoUrl}
                 alt="Aliou Mbow"
                 className="w-10 h-10 rounded-full object-cover object-top border-2 border-orange-500/60 shadow-sm"
-                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
               />
             ) : (
               <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-orange-500 to-amber-500 p-0.5 shadow-sm flex items-center justify-center">

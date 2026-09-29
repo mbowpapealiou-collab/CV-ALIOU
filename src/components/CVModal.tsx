@@ -18,6 +18,11 @@ export const CVModal: React.FC<CVModalProps> = ({
 }) => {
   const { photoUrl, uploadPhoto } = useProfilePhoto();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [imgError, setImgError] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
 
   if (!isOpen) return null;
 
@@ -128,12 +133,12 @@ export const CVModal: React.FC<CVModalProps> = ({
 
             {/* Photo with quick-change trigger */}
             <div className="relative shrink-0 group">
-              {photoUrl ? (
+              {photoUrl && !imgError ? (
                 <img
                   src={photoUrl}
                   alt="Aliou Mbow"
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover object-top border-2 border-orange-500 shadow-xl"
-                  referrerPolicy="no-referrer"
+                  onError={() => setImgError(true)}
                 />
               ) : (
                 <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-tr from-orange-500 to-amber-500 p-0.5 shadow-xl flex items-center justify-center">

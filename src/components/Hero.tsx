@@ -21,7 +21,24 @@ export const Hero: React.FC<HeroProps> = ({
   onOpenAdmin,
 }) => {
   const { personalInfo } = usePortfolioContent();
-  const { photoUrl } = useProfilePhoto();
+  const { photoUrl, uploadPhoto } = useProfilePhoto();
+  const [imgError, setImgError] = React.useState(false);
+  const [isQuickUploading, setIsQuickUploading] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgError(false);
+  }, [photoUrl]);
+
+  const handleQuickPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsQuickUploading(true);
+    await uploadPhoto(file);
+    setIsQuickUploading(false);
+    e.target.value = '';
+  };
+
+  const showValidPhoto = Boolean(photoUrl && !imgError);
 
   return (
     <section id="hero" className="relative pt-28 pb-16 md:pt-36 md:pb-24 overflow-hidden">
@@ -114,12 +131,12 @@ export const Hero: React.FC<HeroProps> = ({
                 
                 {/* Photo showcase */}
                 <div className="relative w-full h-72 sm:h-80 rounded-2xl overflow-hidden mb-4 border border-orange-500/30 shadow-inner bg-slate-950 group">
-                  {photoUrl ? (
+                  {showValidPhoto ? (
                     <img
                       src={photoUrl}
                       alt="Aliou Mbow"
                       className="w-full h-full object-cover object-top hover:scale-105 transition-transform duration-500"
-                      referrerPolicy="no-referrer"
+                      onError={() => setImgError(true)}
                     />
                   ) : (
                     <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-slate-950 to-orange-950/40 p-6 text-center select-none">
@@ -141,8 +158,22 @@ export const Hero: React.FC<HeroProps> = ({
                     Profil Certifié
                   </div>
 
+                  {/* Admin 1-Click Photo Upload Button */}
+                  {isAdmin && (
+                    <label className="absolute top-3 left-3 px-3 py-1.5 rounded-full bg-orange-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer transition-all z-10">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{isQuickUploading ? 'Sync...' : 'Changer photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleQuickPhotoChange}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+
                   {/* Name overlay (displayed when photoUrl exists) */}
-                  {photoUrl && (
+                  {showValidPhoto && (
                     <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-slate-950 via-slate-950/80 to-transparent p-4">
                       <div className="text-white font-bold text-lg sm:text-xl">Aliou Mbow</div>
                       <div className="text-xs text-amber-300 font-medium">Management & Marketing Digital</div>

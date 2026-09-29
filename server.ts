@@ -7,6 +7,10 @@ const PORT = 3000;
 const DATA_DIR = path.join(process.cwd(), 'data');
 const DATA_FILE = path.join(DATA_DIR, 'site-data.json');
 const UPLOADS_DIR = path.join(process.cwd(), 'public', 'uploads');
+const PORTFOLIO_DATA_FILE = path.join(process.cwd(), 'src', 'data', 'portfolioData.ts');
+
+const CLOUD_KV_APP_KEY = 'jjjl9fer';
+const CLOUD_MEDIA_KEY = 'aliou_portfolio_media_v2';
 
 // Ensure storage directories exist
 if (!fs.existsSync(DATA_DIR)) {
@@ -19,19 +23,53 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 interface SiteData {
   profilePhoto: string | null;
   profilePhotoTimestamp?: number;
+  profilePhotoReset?: boolean;
   projectPhotos: Record<string, string>;
   driveUrl: string | null;
   personalInfo?: any;
   experiences?: any[];
   projects?: any[];
   skills?: any[];
+  updatedAt?: number;
 }
 
 function loadSiteData(): SiteData {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const content = fs.readFileSync(DATA_FILE, 'utf-8');
-      return JSON.parse(content);
+      const parsed = JSON.parse(content);
+      // Never return a broken legacy relative /uploads/ path if the file is missing on disk
+      if (
+        parsed.profilePhoto &&
+        typeof parsed.profilePhoto === 'string' &&
+        parsed.profilePhoto.startsWith('/uploads/')
+      ) {
+        const cleanRel = parsed.profilePhoto.split('?')[0].replace(/^\/+/, '');
+        const diskPath = path.join(process.cwd(), 'public', cleanRel);
+        if (fs.existsSync(diskPath)) {
+          // Convert existing disk file to self-contained base64 dataURL so it works everywhere
+          try {
+            const buf = fs.readFileSync(diskPath);
+            parsed.profilePhoto = `data:image/jpeg;base64,${buf.toString('base64')}`;
+          } catch {
+            parsed.profilePhoto = null;
+          }
+        } else {
+          parsed.profilePhoto = null;
+        }
+      }
+      return {
+        profilePhoto: parsed.profilePhoto || null,
+        profilePhotoTimestamp: parsed.profilePhotoTimestamp,
+        profilePhotoReset: parsed.profilePhotoReset || false,
+        projectPhotos: parsed.projectPhotos || {},
+        driveUrl: parsed.driveUrl || null,
+        personalInfo: parsed.personalInfo || null,
+        experiences: parsed.experiences || null,
+        projects: parsed.projects || null,
+        skills: parsed.skills || null,
+        updatedAt: parsed.updatedAt || Date.now(),
+      };
     }
   } catch (err) {
     console.error('Error loading site data:', err);
@@ -45,9 +83,27 @@ function loadSiteData(): SiteData {
 
 function saveSiteData(data: SiteData) {
   try {
+    data.updatedAt = Date.now();
     fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
   } catch (err) {
     console.error('Error saving site data:', err);
+  }
+}
+
+// Persist profile photo directly into src/data/portfolioData.ts so static builds & exports include it
+function updatePortfolioSourcePhoto(photoDataUrl: string) {
+  try {
+    if (!fs.existsSync(PORTFOLIO_DATA_FILE)) return;
+    const content = fs.readFileSync(PORTFOLIO_DATA_FILE, 'utf-8');
+    const updated = content.replace(
+      /photoUrl:\s*"[^"]*"/,
+      `photoUrl: ${JSON.stringify(photoDataUrl)}`
+    );
+    if (updated !== content) {
+      fs.writeFileSync(PORTFOLIO_DATA_FILE, updated, 'utf-8');
+    }
+  } catch (err) {
+    console.warn('Could not update portfolioData.ts photoUrl:', err);
   }
 }
 
@@ -67,20 +123,103 @@ function saveBase64Image(dataUrl: string, targetPath: string): boolean {
   }
 }
 
+// Cloud backup sync from server so restarts or external static frontends stay in sync
+async function pushStateToCloud(data: SiteData) {
+  try {
+    const res = await fetch('https://bytebin.lucko.me/post', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { key?: string };
+      if (json && json.key) {
+        await fetch(
+          `https://keyvalue.immanuel.co/api/KeyVal/UpdateValue/${CLOUD_KV_APP_KEY}/${CLOUD_MEDIA_KEY}/${json.key}`,
+          { method: 'POST', body: '' }
+        ).catch(() => {});
+        await fetch('https://ntfy.sh/aliou_mbow_portfolio_media_v2', {
+          method: 'POST',
+          body: json.key,
+        }).catch(() => {});
+      }
+    }
+  } catch (err) {
+    // Non-blocking cloud backup
+  }
+}
+
+async function restoreStateFromCloudIfNeeded() {
+  try {
+    const current = loadSiteData();
+    if (current.profilePhoto) return;
+
+    const kvRes = await fetch(
+      `https://keyvalue.immanuel.co/api/KeyVal/GetValue/${CLOUD_KV_APP_KEY}/${CLOUD_MEDIA_KEY}`
+    );
+    if (!kvRes.ok) return;
+    const rawKey = (await kvRes.text()).replace(/^"+|"+$/g, '').trim();
+    if (!rawKey || rawKey === 'RESET' || rawKey.length < 5) return;
+
+    const blobRes = await fetch(`https://bytebin.lucko.me/${rawKey}`);
+    if (!blobRes.ok) return;
+    const cloudData = (await blobRes.json()) as Partial<SiteData>;
+
+    if (cloudData && (cloudData.profilePhoto || cloudData.personalInfo || cloudData.experiences)) {
+      const merged: SiteData = {
+        ...current,
+        ...cloudData,
+        projectPhotos: { ...(current.projectPhotos || {}), ...(cloudData.projectPhotos || {}) },
+      };
+      saveSiteData(merged);
+      if (merged.profilePhoto && merged.profilePhoto.startsWith('data:image/')) {
+        saveBase64Image(merged.profilePhoto, path.join(UPLOADS_DIR, 'profile.jpg'));
+        saveBase64Image(merged.profilePhoto, path.join(process.cwd(), 'public', 'photo.jpg'));
+        updatePortfolioSourcePhoto(merged.profilePhoto);
+      }
+      console.log('[CloudSync] Restored portfolio media & content from cloud storage');
+    }
+  } catch (err) {
+    // Ignore on offline boot
+  }
+}
+
 async function startServer() {
+  await restoreStateFromCloudIfNeeded();
+
   const app = express();
 
   // Support large base64 photo uploads (up to 50MB)
   app.use(express.json({ limit: '50mb' }));
   app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 
-  // Enable CORS for all origins (ensures friends, Vercel, and shared links can fetch media)
+  // Enable CORS for all origins (ensures Android, iPhone, Vercel, and shared links can fetch media)
   app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
     if (req.method === 'OPTIONS') {
       return res.sendStatus(200);
+    }
+    next();
+  });
+
+  // Dynamic fallback for /uploads/profile.jpg and /photo.jpg so image tags never 404
+  app.get(['/uploads/profile.jpg', '/photo.jpg'], (req, res, next) => {
+    const diskUploadPath = path.join(UPLOADS_DIR, 'profile.jpg');
+    if (fs.existsSync(diskUploadPath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(diskUploadPath);
+    }
+    const siteData = loadSiteData();
+    if (siteData.profilePhoto && siteData.profilePhoto.startsWith('data:image/')) {
+      const matches = siteData.profilePhoto.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+      if (matches && matches.length === 3) {
+        const buffer = Buffer.from(matches[2], 'base64');
+        res.setHeader('Content-Type', matches[1]);
+        res.setHeader('Cache-Control', 'no-cache');
+        return res.send(buffer);
+      }
     }
     next();
   });
@@ -97,15 +236,16 @@ async function startServer() {
 
   // Get current shared media configuration
   app.get('/api/media', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const data = loadSiteData();
     res.json(data);
   });
 
-  // Upload or update profile photo (shared for all visitors)
+  // Upload or update profile photo (shared for all visitors across Android, iPhone, PC)
   app.post('/api/media/profile', (req, res) => {
     const { photo } = req.body;
     if (!photo || typeof photo !== 'string') {
-      return res.status(400).json({ error: 'Photo dataUrl requise' });
+      return res.status(400).json({ error: 'Photo dataUrl ou URL requise' });
     }
 
     const timestamp = Date.now();
@@ -114,38 +254,42 @@ async function startServer() {
     const distDefaultPath = path.join(process.cwd(), 'dist', 'photo.jpg');
     const distUploadPath = path.join(process.cwd(), 'dist', 'uploads', 'profile.jpg');
 
-    // Save image to disk
-    const saved = saveBase64Image(photo, uploadFilePath);
-    if (!saved) {
-      return res.status(500).json({ error: 'Impossible de sauvegarder le fichier image' });
-    }
-
-    // Also overwrite public/photo.jpg so that even default fallbacks show the real photo
-    try {
-      fs.copyFileSync(uploadFilePath, publicDefaultPath);
-    } catch (e) {
-      console.warn('Could not copy to public/photo.jpg:', e);
-    }
-
-    // If dist exists, copy there too for instant production serving
-    try {
-      const distUploadsDir = path.join(process.cwd(), 'dist', 'uploads');
-      if (!fs.existsSync(distUploadsDir)) {
-        fs.mkdirSync(distUploadsDir, { recursive: true });
+    if (photo.startsWith('data:image/')) {
+      // Save binary copy to disk as well
+      const saved = saveBase64Image(photo, uploadFilePath);
+      if (saved) {
+        try {
+          fs.copyFileSync(uploadFilePath, publicDefaultPath);
+        } catch (e) {
+          // ignore
+        }
+        try {
+          const distUploadsDir = path.join(process.cwd(), 'dist', 'uploads');
+          if (!fs.existsSync(distUploadsDir)) {
+            fs.mkdirSync(distUploadsDir, { recursive: true });
+          }
+          fs.copyFileSync(uploadFilePath, distUploadPath);
+          if (fs.existsSync(path.join(process.cwd(), 'dist'))) {
+            fs.copyFileSync(uploadFilePath, distDefaultPath);
+          }
+        } catch (e) {
+          // ignore if dist not built
+        }
       }
-      fs.copyFileSync(uploadFilePath, distUploadPath);
-      if (fs.existsSync(distDefaultPath)) {
-        fs.copyFileSync(uploadFilePath, distDefaultPath);
-      }
-    } catch (e) {
-      // dist might not exist yet in dev mode
     }
 
-    // Save metadata in site-data.json
+    // Store the full Base64 dataURL (or direct https URL) in site-data.json so it never 404s
     const siteData = loadSiteData();
-    siteData.profilePhoto = `/uploads/profile.jpg?v=${timestamp}`;
+    siteData.profilePhoto = photo;
     siteData.profilePhotoTimestamp = timestamp;
+    siteData.profilePhotoReset = false;
     saveSiteData(siteData);
+
+    // Also embed in portfolioData.ts source file
+    updatePortfolioSourcePhoto(photo);
+
+    // Push to cloud storage asynchronously
+    pushStateToCloud(siteData);
 
     console.log(`[Media] Profile photo updated successfully for all visitors (timestamp: ${timestamp})`);
 
@@ -168,30 +312,31 @@ async function startServer() {
     const filename = `project_${sanitizedId}.jpg`;
     const uploadFilePath = path.join(UPLOADS_DIR, filename);
 
-    const saved = saveBase64Image(photo, uploadFilePath);
-    if (!saved) {
-      return res.status(500).json({ error: 'Erreur lors de la sauvegarde de la photo de projet' });
-    }
-
-    // Sync to dist if available
-    try {
-      const distUploadPath = path.join(process.cwd(), 'dist', 'uploads', filename);
-      fs.copyFileSync(uploadFilePath, distUploadPath);
-    } catch (e) {
-      // Ignored if dist not built yet
+    if (photo.startsWith('data:image/')) {
+      saveBase64Image(photo, uploadFilePath);
+      try {
+        const distUploadPath = path.join(process.cwd(), 'dist', 'uploads', filename);
+        fs.copyFileSync(uploadFilePath, distUploadPath);
+      } catch (e) {
+        // Ignored if dist not built yet
+      }
     }
 
     const siteData = loadSiteData();
-    const photoUrl = `/uploads/${filename}?v=${timestamp}`;
-    siteData.projectPhotos[projectId] = photoUrl;
+    if (!siteData.projectPhotos) {
+      siteData.projectPhotos = {};
+    }
+    // Store full base64 dataURL or direct URL so it works across all domains and mobile devices
+    siteData.projectPhotos[projectId] = photo;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
 
-    console.log(`[Media] Project photo for "${projectId}" updated`);
+    console.log(`[Media] Project photo for "${projectId}" updated (timestamp: ${timestamp})`);
 
     return res.json({
       success: true,
       projectId,
-      photoUrl,
+      photoUrl: photo,
     });
   });
 
@@ -201,6 +346,7 @@ async function startServer() {
     const siteData = loadSiteData();
     siteData.driveUrl = driveUrl || null;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     return res.json({ success: true, driveUrl: siteData.driveUrl });
   });
 
@@ -208,8 +354,11 @@ async function startServer() {
   app.post('/api/media/reset-profile', (req, res) => {
     const siteData = loadSiteData();
     siteData.profilePhoto = null;
-    delete siteData.profilePhotoTimestamp;
+    siteData.profilePhotoReset = true;
+    siteData.profilePhotoTimestamp = Date.now();
     saveSiteData(siteData);
+    updatePortfolioSourcePhoto('');
+    pushStateToCloud(siteData);
     return res.json({ success: true });
   });
 
@@ -220,12 +369,14 @@ async function startServer() {
     if (siteData.projectPhotos && siteData.projectPhotos[projectId]) {
       delete siteData.projectPhotos[projectId];
       saveSiteData(siteData);
+      pushStateToCloud(siteData);
     }
     return res.json({ success: true });
   });
 
   // --- Dynamic Content API Routes ---
   app.get('/api/content', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     const data = loadSiteData();
     res.json({
       personalInfo: data.personalInfo || null,
@@ -235,6 +386,7 @@ async function startServer() {
       driveUrl: data.driveUrl || null,
       profilePhoto: data.profilePhoto || null,
       projectPhotos: data.projectPhotos || {},
+      updatedAt: data.updatedAt || null,
     });
   });
 
@@ -243,6 +395,7 @@ async function startServer() {
     const siteData = loadSiteData();
     siteData.personalInfo = personalInfo;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     console.log('[Content] Personal info updated on server');
     res.json({ success: true, personalInfo: siteData.personalInfo });
   });
@@ -252,6 +405,7 @@ async function startServer() {
     const siteData = loadSiteData();
     siteData.experiences = experiences;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     console.log(`[Content] Experiences updated on server (${experiences?.length || 0} items)`);
     res.json({ success: true, experiences: siteData.experiences });
   });
@@ -261,6 +415,7 @@ async function startServer() {
     const siteData = loadSiteData();
     siteData.projects = projects;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     console.log('[Content] Projects updated on server');
     res.json({ success: true, projects: siteData.projects });
   });
@@ -270,6 +425,7 @@ async function startServer() {
     const siteData = loadSiteData();
     siteData.skills = skills;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     console.log('[Content] Skills updated on server');
     res.json({ success: true, skills: siteData.skills });
   });
@@ -281,6 +437,7 @@ async function startServer() {
     delete siteData.projects;
     delete siteData.skills;
     saveSiteData(siteData);
+    pushStateToCloud(siteData);
     console.log('[Content] Content reset on server');
     res.json({ success: true });
   });

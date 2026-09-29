@@ -74,13 +74,15 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   }, [isOpen, initialTab, experiences, personalInfo, projects]);
 
   // Photos & Projects hooks
-  const { photoUrl, isCustom, uploadPhoto, resetPhoto } = useProfilePhoto();
+  const { photoUrl, isCustom, uploadPhoto, savePhotoUrl, resetPhoto } = useProfilePhoto();
   const { getPhoto, uploadProjectPhoto, resetProjectPhoto } = useProjectPhotos();
 
   // Profile photo file input ref
   const profileFileRef = useRef<HTMLInputElement>(null);
   const [photoUploadSuccess, setPhotoUploadSuccess] = useState(false);
+  const [photoUploadError, setPhotoUploadError] = useState('');
   const [isUploadingProfile, setIsUploadingProfile] = useState(false);
+  const [customPhotoUrlInput, setCustomPhotoUrlInput] = useState('');
 
   // Project photo upload tracking
   const [uploadingProjectId, setUploadingProjectId] = useState<string | null>(null);
@@ -284,14 +286,33 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const handleProfileFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setPhotoUploadError('');
     setIsUploadingProfile(true);
     const ok = await uploadPhoto(file);
     setIsUploadingProfile(false);
     if (ok) {
       setPhotoUploadSuccess(true);
-      setTimeout(() => setPhotoUploadSuccess(false), 3000);
+      setTimeout(() => setPhotoUploadSuccess(false), 4000);
+    } else {
+      setPhotoUploadError("Impossible de traiter cette image. Essayez un autre fichier photo (JPG, PNG, WebP) ou collez un lien Google Drive.");
     }
     e.target.value = '';
+  };
+
+  const handleSaveCustomPhotoUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!customPhotoUrlInput.trim()) return;
+    setPhotoUploadError('');
+    setIsUploadingProfile(true);
+    const ok = await savePhotoUrl(customPhotoUrlInput.trim());
+    setIsUploadingProfile(false);
+    if (ok) {
+      setCustomPhotoUrlInput('');
+      setPhotoUploadSuccess(true);
+      setTimeout(() => setPhotoUploadSuccess(false), 4000);
+    } else {
+      setPhotoUploadError('Lien image invalide. Utilisez un lien de fichier Google Drive partagé ou une URL commençant par https://');
+    }
   };
 
   const handleProjectFileChange = async (projectId: string, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -962,7 +983,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                                 📷 Changer la photo
                                 <input
                                   type="file"
-                                  accept="image/jpeg,image/png,image/webp"
+                                  accept="image/*"
                                   onChange={(e) => handleProjectFileChange(proj.id, e)}
                                   className="hidden"
                                 />
@@ -1238,7 +1259,14 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                     {photoUploadSuccess && (
                       <div className="p-3.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center gap-2">
                         <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>Votre photo a été enregistrée sur le serveur et est visible par tous vos contacts et recruteurs !</span>
+                        <span>Votre photo est maintenant synchronisée dans le cloud et sur le serveur : elle est visible sur tous les Android, iPhone et ordinateurs externes !</span>
+                      </div>
+                    )}
+
+                    {photoUploadError && (
+                      <div className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-medium flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                        <span>{photoUploadError}</span>
                       </div>
                     )}
 
@@ -1249,7 +1277,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             src={photoUrl}
                             alt="Photo de profil"
                             className="w-32 h-32 rounded-full object-cover object-top border-4 border-orange-500/80 shadow-2xl ring-4 ring-orange-500/20"
-                            referrerPolicy="no-referrer"
+                            onError={() => resetPhoto()}
                           />
                         ) : (
                           <div className="w-32 h-32 rounded-full bg-slate-900 border-4 border-dashed border-orange-500/50 flex flex-col items-center justify-center text-orange-400 shadow-xl">
@@ -1261,17 +1289,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         {isUploadingProfile && (
                           <div className="absolute inset-0 rounded-full bg-slate-950/80 flex flex-col items-center justify-center text-xs text-orange-400 font-bold">
                             <Clock className="w-5 h-5 animate-spin mb-1 text-orange-400" />
-                            <span>Envoi...</span>
+                            <span>Sync...</span>
                           </div>
                         )}
                       </div>
 
-                      <div className="space-y-3 flex-1 text-center sm:text-left">
+                      <div className="space-y-3 flex-1 text-center sm:text-left w-full">
                         <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-[11px] font-semibold">
                           {photoUrl ? (
                             <>
                               <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                              <span className="text-emerald-400">Photo enregistrée sur le serveur et visible par tous</span>
+                              <span className="text-emerald-400">Synchronisée sur Android, iPhone & Ordinateurs externes</span>
                             </>
                           ) : (
                             <>
@@ -1281,10 +1309,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                           )}
                         </div>
                         <h6 className="font-semibold text-white text-sm">
-                          Sélectionnez une nouvelle photo de profil
+                          Téléversez votre photo de profil (visible partout)
                         </h6>
                         <p className="text-xs text-slate-400 max-w-lg leading-relaxed">
-                          Formats acceptés : JPG, PNG, WebP. L'image sera automatiquement recadrée et optimisée en haute résolution.
+                          Compatible Android, iPhone (Safari/Photos) et Ordinateur. La photo est compressée et synchronisée dans le cloud pour que tous vos visiteurs la voient immédiatement.
                         </p>
 
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 pt-2">
@@ -1294,7 +1322,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                             <input
                               ref={profileFileRef}
                               type="file"
-                              accept="image/jpeg,image/png,image/webp"
+                              accept="image/*"
                               onChange={handleProfileFileChange}
                               className="hidden"
                             />
@@ -1302,14 +1330,32 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
                           {isCustom && (
                             <button
+                              type="button"
                               onClick={resetPhoto}
                               className="inline-flex items-center gap-1.5 px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition-colors cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
-                              <span>Rétablir photo originale</span>
+                              <span>Rétablir initiales</span>
                             </button>
                           )}
                         </div>
+
+                        {/* Optional Google Drive / Direct Photo URL input */}
+                        <form onSubmit={handleSaveCustomPhotoUrl} className="pt-3 mt-3 border-t border-slate-700/60 flex flex-col sm:flex-row gap-2 max-w-lg">
+                          <input
+                            type="text"
+                            value={customPhotoUrlInput}
+                            onChange={(e) => setCustomPhotoUrlInput(e.target.value)}
+                            placeholder="Ou collez un lien photo Google Drive / URL directe..."
+                            className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs focus:outline-none focus:border-orange-500"
+                          />
+                          <button
+                            type="submit"
+                            className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-orange-400 border border-orange-500/30 text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                          >
+                            Utiliser ce lien
+                          </button>
+                        </form>
                       </div>
                     </div>
                   </div>
@@ -1372,7 +1418,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                               <span>📷 Changer la photo</span>
                               <input
                                 type="file"
-                                accept="image/jpeg,image/png,image/webp"
+                                accept="image/*"
                                 onChange={(e) => handleProjectFileChange(proj.id, e)}
                                 className="hidden"
                               />
