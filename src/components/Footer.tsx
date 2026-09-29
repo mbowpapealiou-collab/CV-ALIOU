@@ -55,19 +55,9 @@ export const Footer: React.FC<FooterProps> = ({ isAdmin, onOpenAdmin }) => {
             </div>
           </div>
 
-          {/* Copyright & Discreet Admin Access for Aliou */}
-          <div className="text-xs text-slate-500 text-center flex flex-col items-center justify-center gap-1.5">
+          {/* Copyright */}
+          <div className="text-xs text-slate-500 text-center">
             <span>© {new Date().getFullYear()} {personalInfo.name}. Management Informatisé des Organisations.</span>
-            {onOpenAdmin && (
-              <button
-                onClick={() => onOpenAdmin('photos')}
-                className="inline-flex items-center gap-1 text-slate-600 hover:text-orange-400 transition-colors cursor-pointer py-0.5 px-2 rounded hover:bg-slate-900 text-[11px]"
-                title="Espace Administrateur (Gestion des photos & contenus)"
-              >
-                <Shield className="w-3 h-3 text-orange-500/70" />
-                <span>Espace Admin</span>
-              </button>
-            )}
           </div>
 
           {/* Socials & Back to top */}

@@ -440,7 +440,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                       setPasswordInput(e.target.value);
                       if (loginError) setLoginError('');
                     }}
-                    placeholder="Entrez votre mot de passe (défaut: ALIOU2025)"
+                    placeholder="••••••••••••"
+                    autoComplete="current-password"
                     className="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-orange-500"
                     autoFocus
                   />
@@ -1524,7 +1525,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({
                         type="password"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Au moins 4 caractères (ex: MIO2025)"
+                        placeholder="••••••••••••"
+                        autoComplete="new-password"
                         className="w-full px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs sm:text-sm focus:outline-none focus:border-orange-500"
                       />
                     </div>
