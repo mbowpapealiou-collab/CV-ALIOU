@@ -224,8 +224,9 @@ async function startServer() {
     next();
   });
 
-  // Serve uploads statically
+  // Serve uploads and portfolio images statically
   app.use('/uploads', express.static(UPLOADS_DIR));
+  app.use('/images', express.static(path.join(process.cwd(), 'public', 'images')));
 
   // --- API Routes ---
 
