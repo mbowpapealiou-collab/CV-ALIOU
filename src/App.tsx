@@ -26,10 +26,12 @@ function Marquee({
   items,
   repeat = 1,
   className = '',
+  reverse = false,
 }: {
   items: LogoItem[];
   repeat?: number;
   className?: string;
+  reverse?: boolean;
 }) {
   const repeated: Array<LogoItem & { isDup: boolean }> = [];
   for (let r = 0; r < repeat; r += 1) {
@@ -39,7 +41,7 @@ function Marquee({
   }
 
   return (
-    <div className={`marquee-track ${className}`}>
+    <div className={`marquee-track ${reverse ? 'marquee-reverse' : ''} ${className}`}>
       <div className="marquee-inner">
         <div className="marquee-set">
           {repeated.map((item, idx) => (
@@ -107,7 +109,7 @@ function MagneticLink({
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      {children}
+      <span className="portfolio-btn-label">{children}</span>
     </a>
   );
 }
@@ -128,7 +130,8 @@ function AnimatedCounter({ target, suffix = '' }: { target: number; suffix?: str
     const step = (ts: number) => {
       if (start === null) start = ts;
       const progress = Math.min((ts - start) / 1500, 1);
-      setValue(Math.round(target * progress));
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setValue(Math.round(target * eased));
       if (progress < 1) {
         rafId = requestAnimationFrame(step);
       }
@@ -146,47 +149,138 @@ function AnimatedCounter({ target, suffix = '' }: { target: number; suffix?: str
   );
 }
 
+function SectionBackdrop({
+  word,
+  variant = 'default',
+}: {
+  word: string;
+  variant?: 'default' | 'warm' | 'compact';
+}) {
+  return (
+    <div
+      className={`section-motion-bg section-motion-bg--${variant}`}
+      aria-hidden="true"
+    >
+      <div className="section-aura" />
+      <div className="section-giant-wrap">
+        <span className="section-giant">{word}</span>
+        <span className="section-giant-outline">{word}</span>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="section-heading-wrap reveal-title">
+      <h2 className={`section-heading-text ${className}`}>{children}</h2>
+      <span className="section-heading-bar" aria-hidden="true" />
+    </div>
+  );
+}
+
 const firstNameChars = ['A', 'l', 'i', 'o', 'u'];
 const lastNameChars = ['M', 'b', 'o', 'w', '.'];
 
 export default function App() {
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSection, setActiveSection] = useState('#hero');
+
   useEffect(() => {
+    const updateScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = docHeight > 0 ? Math.min(Math.max(scrollTop / docHeight, 0), 1) : 0;
+      setScrollProgress(progress);
+
+      const sections = Array.from(document.querySelectorAll<HTMLElement>('main section[id]'));
+      const marker = scrollTop + window.innerHeight * 0.35;
+      let current = '#hero';
+      for (const sec of sections) {
+        if (sec.offsetTop <= marker) {
+          current = `#${sec.id}`;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    updateScroll();
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    window.addEventListener('resize', updateScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateScroll);
+      window.removeEventListener('resize', updateScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const revealSelector = '.reveal-up, .reveal-title, .portfolio-row';
+    const ambientSelector = '.section-motion-bg';
+
     if (!('IntersectionObserver' in window)) {
-      document.querySelectorAll('.reveal-up, .portfolio-row').forEach((el) => {
+      document.querySelectorAll(`${revealSelector}, ${ambientSelector}`).forEach((el) => {
         el.classList.add('is-visible');
       });
       return;
     }
 
-    const observer = new IntersectionObserver(
+    const revealObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
           entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
+          revealObserver.unobserve(entry.target);
         });
       },
-      { threshold: 0.15 }
+      { threshold: 0.1, rootMargin: '0px 0px -24px 0px' }
     );
 
-    const targets = document.querySelectorAll('.reveal-up, .portfolio-row');
-    targets.forEach((el) => observer.observe(el));
+    const ambientObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          entry.target.classList.toggle('is-visible', entry.isIntersecting);
+        });
+      },
+      { threshold: 0.02 }
+    );
 
-    return () => observer.disconnect();
+    document.querySelectorAll(revealSelector).forEach((el) => revealObserver.observe(el));
+    document.querySelectorAll(ambientSelector).forEach((el) => ambientObserver.observe(el));
+
+    return () => {
+      revealObserver.disconnect();
+      ambientObserver.disconnect();
+    };
   }, []);
 
   return (
     <>
-      <nav className="fixed inset-x-0 top-0 z-50 flex items-center justify-between sm:justify-center gap-[6px] sm:gap-[18px] px-3 sm:px-[14px] py-[14px] bg-[#020617dd] text-[clamp(11px,3.5vw,14px)] sm:text-[14px]">
-        {navLinks.map((link) => (
-          <a
-            key={link.href}
-            href={link.href}
-            className="text-inherit no-underline whitespace-nowrap hover:text-[#fbbf24] transition-colors"
-          >
-            {link.label}
-          </a>
-        ))}
+      <nav className="portfolio-nav fixed inset-x-0 top-0 z-50 flex items-center justify-between sm:justify-center gap-[6px] sm:gap-[18px] px-3 sm:px-[14px] py-[14px] text-[clamp(11px,3.5vw,14px)] sm:text-[14px]">
+        {navLinks.map((link) => {
+          const isActive = activeSection === link.href;
+          return (
+            <a
+              key={link.href}
+              href={link.href}
+              className={`nav-link whitespace-nowrap transition-colors ${
+                isActive ? 'is-active text-[#fbbf24]' : 'text-inherit hover:text-[#fbbf24]'
+              }`}
+            >
+              {link.label}
+            </a>
+          );
+        })}
+        <span
+          className="scroll-progress-bar"
+          aria-hidden="true"
+          style={{ transform: `scaleX(${scrollProgress})` }}
+        />
       </nav>
 
       <main>
@@ -206,7 +300,9 @@ export default function App() {
           </div>
 
           <div className="portfolio-hero-content">
-            <p className="font-bold text-[1.25rem] sm:text-[1.4rem]">Bonjour, je suis</p>
+            <p className="hero-fade hero-fade-1 font-bold text-[1.25rem] sm:text-[1.4rem]">
+              Bonjour, je suis
+            </p>
 
             <h1
               aria-label="Aliou Mbow"
@@ -236,11 +332,11 @@ export default function App() {
               </span>
             </h1>
 
-            <p className="font-bold text-[#fbbf24] text-[0.98rem] sm:text-[1.05rem] mt-2">
+            <p className="hero-fade hero-fade-2 font-bold text-[#fbbf24] text-[0.98rem] sm:text-[1.05rem] mt-2">
               Management Informatisé des Organisations, marketing digital et community management.
             </p>
 
-            <div>
+            <div className="hero-fade hero-fade-3">
               <MagneticLink href={DRIVE_URL} external>
                 Voir mes projets
               </MagneticLink>
@@ -249,7 +345,7 @@ export default function App() {
               </MagneticLink>
             </div>
 
-            <div className="portfolio-hero-stats flex flex-wrap gap-6 sm:gap-10 mt-10 sm:mt-14">
+            <div className="hero-fade hero-fade-4 portfolio-hero-stats flex flex-wrap gap-6 sm:gap-10 mt-10 sm:mt-14">
               <div>
                 <b className="block font-[Anton,Impact,sans-serif] text-[2.2rem] sm:text-[3rem] font-normal leading-none text-[#10b981]">
                   3e
@@ -269,130 +365,199 @@ export default function App() {
         </section>
 
         {/* À PROPOS */}
-        <section id="apropos" className="portfolio-section bg-[#0b1224]">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">À propos</h2>
-          <p className="reveal-up">
-            Étudiant en 3ème année de MIO à l’Université Iba Der Thiam de Thiès, à l’intersection
-            du management, de l’informatique de gestion et de la communication numérique. Rigoureux
-            et autonome, je cherche une opportunité en management, gestion ou marketing digital.
-          </p>
+        <section id="apropos" className="portfolio-section motion-section bg-[#0b1224]">
+          <SectionBackdrop word="À propos" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">À propos</SectionHeading>
+            <div className="about-statement reveal-up">
+              <span className="about-accent-line" aria-hidden="true" />
+              <p className="text-[1.08rem] sm:text-[1.22rem] leading-relaxed max-w-[780px]">
+                Étudiant en 3ème année de MIO à l’Université Iba Der Thiam de Thiès, à l’intersection
+                du management, de l’informatique de gestion et de la communication numérique. Rigoureux
+                et autonome, je cherche une opportunité en management, gestion ou marketing digital.
+              </p>
+            </div>
+          </div>
         </section>
 
         {/* EXPERTISE */}
-        <section id="expertise" className="portfolio-section">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Expertise</h2>
+        <section id="expertise" className="portfolio-section motion-section">
+          <SectionBackdrop word="Expertise" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Expertise</SectionHeading>
 
-          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
-            {expertiseCards.map((card) => (
-              <div key={card.title} className="portfolio-card reveal-up">
-                <h3 className="text-[1.8rem] mb-2">{card.title}</h3>
-                <p>{card.description}</p>
-              </div>
-            ))}
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
+              {expertiseCards.map((card, i) => (
+                <div
+                  key={card.title}
+                  className="portfolio-card reveal-up"
+                  style={{ '--delay': `${i * 110}ms` } as React.CSSProperties}
+                >
+                  <h3 className="text-[1.8rem] mb-2">{card.title}</h3>
+                  <p>{card.description}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="expertise-group reveal-up" style={{ '--delay': '80ms' } as React.CSSProperties}>
+              <h3 className="expertise-subtitle text-[1.8rem] mt-12 mb-4">Régies publicitaires</h3>
+              <Marquee items={regiesLogos} repeat={3} className="expertise-marquee" />
+            </div>
+
+            <div className="expertise-group reveal-up" style={{ '--delay': '120ms' } as React.CSSProperties}>
+              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">Réseaux sociaux</h3>
+              <Marquee items={socialLogos} className="expertise-marquee" reverse />
+            </div>
+
+            <div className="expertise-group reveal-up" style={{ '--delay': '160ms' } as React.CSSProperties}>
+              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">
+                Montage vidéo et motion design
+              </h3>
+              <Marquee items={videoLogos} repeat={4} className="expertise-marquee" />
+            </div>
+
+            <div className="expertise-group reveal-up" style={{ '--delay': '200ms' } as React.CSSProperties}>
+              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">Outils</h3>
+              <Marquee items={toolLogos} className="expertise-marquee" reverse />
+            </div>
           </div>
-
-          <h3 className="text-[1.8rem] mt-10 mb-4">Régies publicitaires</h3>
-          <Marquee items={regiesLogos} repeat={3} className="expertise-marquee" />
-
-          <h3 className="text-[1.8rem] mt-10 mb-4">Réseaux sociaux</h3>
-          <Marquee items={socialLogos} className="expertise-marquee" />
-
-          <h3 className="text-[1.8rem] mt-10 mb-4">Montage vidéo et motion design</h3>
-          <Marquee items={videoLogos} repeat={4} className="expertise-marquee" />
-
-          <h3 className="text-[1.8rem] mt-10 mb-4">Outils</h3>
-          <Marquee items={toolLogos} className="expertise-marquee" />
         </section>
 
         {/* LANGAGES */}
-        <section id="langages" className="portfolio-section-compact bg-[#0b1224]">
-          <h2 className="text-[2.2rem] mb-10">Langages</h2>
-          <Marquee items={languageLogos} />
+        <section id="langages" className="portfolio-section-compact motion-section bg-[#0b1224]">
+          <SectionBackdrop word="Langages" variant="compact" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[2.2rem] sm:text-[2.8rem]">Langages</SectionHeading>
+            <Marquee items={languageLogos} />
+          </div>
         </section>
 
         {/* ORGANISATIONS */}
-        <section id="organisations" className="portfolio-section-compact bg-[#0b1224]">
-          <h2 className="text-[2.2rem] mb-10">Entreprise, associations et formation</h2>
-          <Marquee items={organizationLogos} className="marquee-slow" />
+        <section id="organisations" className="portfolio-section-compact motion-section bg-[#0b1224]">
+          <SectionBackdrop word="Organisations" variant="compact" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[2.2rem] sm:text-[2.8rem]">
+              Entreprise, associations et formation
+            </SectionHeading>
+            <Marquee items={organizationLogos} className="marquee-slow" reverse />
+          </div>
         </section>
 
         {/* SERVICES */}
-        <section id="services" className="portfolio-section">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Services</h2>
-          {services.map((service) => (
-            <article key={service.title} className="portfolio-row">
-              <div className="portfolio-mask">
-                <img src={service.image} alt={service.alt} loading="lazy" />
-              </div>
-              <div>
-                <h3 className="text-[1.8rem] mb-2">{service.title}</h3>
-                <p>{service.description}</p>
-              </div>
-            </article>
-          ))}
+        <section id="services" className="portfolio-section motion-section">
+          <SectionBackdrop word="Services" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Services</SectionHeading>
+            {services.map((service, i) => (
+              <article
+                key={service.title}
+                className={`portfolio-row ${i % 2 === 1 ? 'is-alt' : ''}`}
+                style={{ '--delay': `${i * 80}ms` } as React.CSSProperties}
+              >
+                <div className="portfolio-mask">
+                  <img src={service.image} alt={service.alt} loading="lazy" />
+                </div>
+                <div className="service-copy">
+                  <span className="service-index" aria-hidden="true">
+                    0{i + 1}
+                  </span>
+                  <h3 className="text-[1.8rem] mb-2">{service.title}</h3>
+                  <p>{service.description}</p>
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
 
         {/* PROJETS */}
-        <section id="projets" className="portfolio-section bg-[#0b1224]">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Projets</h2>
-          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
-            {projects.map((project) => (
-              <a
-                key={project.title}
-                href={project.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="portfolio-card reveal-up"
-              >
-                <h3 className="text-[1.8rem] mb-2">{project.title}</h3>
-                <p>{project.description}</p>
-                <b className="block mt-4 text-[#fbbf24]">Voir sur Drive</b>
-              </a>
-            ))}
+        <section id="projets" className="portfolio-section motion-section bg-[#0b1224]">
+          <SectionBackdrop word="Projets" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Projets</SectionHeading>
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
+              {projects.map((project, i) => (
+                <a
+                  key={project.title}
+                  href={project.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="portfolio-card project-card reveal-up"
+                  style={{ '--delay': `${i * 110}ms` } as React.CSSProperties}
+                >
+                  <h3 className="text-[1.8rem] mb-2">{project.title}</h3>
+                  <p>{project.description}</p>
+                  <b className="project-cta block mt-4 text-[#fbbf24]">
+                    Voir sur Drive <span className="project-arrow" aria-hidden="true">→</span>
+                  </b>
+                </a>
+              ))}
+            </div>
           </div>
         </section>
 
         {/* PARCOURS */}
-        <section id="parcours" className="portfolio-section">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Parcours</h2>
-          <ul className="list-none p-0">
-            {parcoursItems.map((item) => (
-              <li
-                key={`${item.title}-${item.org}`}
-                className="reveal-up border-t border-[#334155] py-6"
-              >
-                <span className="text-[#fbbf24]">{item.tag}</span>
-                <h3 className="text-[1.8rem]">{item.title}</h3>
-                <p>{item.org}</p>
-              </li>
-            ))}
-          </ul>
+        <section id="parcours" className="portfolio-section motion-section">
+          <SectionBackdrop word="Parcours" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Parcours</SectionHeading>
+            <ul className="parcours-list list-none p-0">
+              {parcoursItems.map((item, i) => (
+                <li
+                  key={`${item.title}-${item.org}`}
+                  className="parcours-item reveal-up py-6"
+                  style={{ '--delay': `${i * 85}ms` } as React.CSSProperties}
+                >
+                  <span className="parcours-dot" aria-hidden="true" />
+                  <span className="text-[#fbbf24] text-sm font-semibold uppercase tracking-wide">
+                    {item.tag}
+                  </span>
+                  <h3 className="text-[1.8rem] mt-1">{item.title}</h3>
+                  <p className="text-[#cbd5e1]">{item.org}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* MA MÉTHODE */}
-        <section id="methode" className="portfolio-section bg-[#9a3412]">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Ma méthode</h2>
-          <ol className="list-none p-0 grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
-            {methodSteps.map((step) => (
-              <li key={step.number} className="reveal-up">
-                <i className="text-[5rem] opacity-50 block">{step.number}</i>
-                <h3 className="text-[1.8rem]">{step.title}</h3>
-                <p>{step.description}</p>
-              </li>
-            ))}
-          </ol>
+        <section id="methode" className="portfolio-section motion-section bg-[#9a3412]">
+          <SectionBackdrop word="Méthode" variant="warm" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Ma méthode</SectionHeading>
+            <ol className="list-none p-0 grid gap-5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+              {methodSteps.map((step, i) => (
+                <li
+                  key={step.number}
+                  className="method-card reveal-up"
+                  style={{ '--delay': `${i * 110}ms` } as React.CSSProperties}
+                >
+                  <i className="method-num text-[5rem] block">{step.number}</i>
+                  <h3 className="text-[1.8rem] mt-1 mb-2">{step.title}</h3>
+                  <p>{step.description}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
         </section>
 
         {/* CONTACT */}
-        <section id="contact" className="portfolio-section">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] mb-10">Travaillons ensemble</h2>
-          <p>Dakar et Thiès, Sénégal</p>
-          <div>
-            <MagneticLink href={`mailto:${EMAIL}`}>{EMAIL}</MagneticLink>
-            <MagneticLink href={PHONE_HREF}>{PHONE_DISPLAY}</MagneticLink>
-            <MagneticLink href={LINKEDIN_URL} external>
-              LinkedIn
-            </MagneticLink>
+        <section id="contact" className="portfolio-section motion-section">
+          <SectionBackdrop word="Contact" />
+          <div className="motion-section-inner">
+            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">
+              Travaillons ensemble
+            </SectionHeading>
+            <p className="contact-location reveal-up flex items-center gap-2.5 text-[1.08rem]">
+              <span className="contact-beacon" aria-hidden="true" />
+              Dakar et Thiès, Sénégal
+            </p>
+            <div className="reveal-up" style={{ '--delay': '120ms' } as React.CSSProperties}>
+              <MagneticLink href={`mailto:${EMAIL}`}>{EMAIL}</MagneticLink>
+              <MagneticLink href={PHONE_HREF}>{PHONE_DISPLAY}</MagneticLink>
+              <MagneticLink href={LINKEDIN_URL} external>
+                LinkedIn
+              </MagneticLink>
+            </div>
           </div>
         </section>
       </main>
