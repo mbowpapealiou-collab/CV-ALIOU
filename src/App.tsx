@@ -192,73 +192,78 @@ export default function App() {
       <main>
         {/* HERO */}
         <section id="hero" className="portfolio-section portfolio-hero">
-          <div className="portfolio-giant" aria-hidden="true">
-            Portfolio
+          <div className="portfolio-stage">
+            <div className="portfolio-aura" aria-hidden="true" />
+            <div className="portfolio-giant-wrap" aria-hidden="true">
+              <span className="portfolio-giant">Portfolio</span>
+              <span className="portfolio-giant-outline">Portfolio</span>
+            </div>
+            <img
+              src={PORTRAIT_SRC}
+              alt="Aliou Mbow"
+              className="portfolio-portrait"
+            />
           </div>
 
-          <img
-            src={PORTRAIT_SRC}
-            alt="Aliou Mbow"
-            className="portfolio-portrait"
-          />
+          <div className="portfolio-hero-content">
+            <p className="font-bold text-[1.25rem] sm:text-[1.4rem]">Bonjour, je suis</p>
 
-          <p className="font-bold text-[1.4rem]">Bonjour, je suis</p>
+            <h1
+              aria-label="Aliou Mbow"
+              className="text-[clamp(3.6rem,15vw,11.5rem)]"
+            >
+              <span className="hero-word">
+                {firstNameChars.map((ch, i) => (
+                  <span
+                    key={`f-${i}`}
+                    className="hero-char"
+                    style={{ '--i': i } as React.CSSProperties}
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </span>{' '}
+              <span className="hero-word">
+                {lastNameChars.map((ch, i) => (
+                  <span
+                    key={`l-${i}`}
+                    className="hero-char"
+                    style={{ '--i': i + 5 } as React.CSSProperties}
+                  >
+                    {ch}
+                  </span>
+                ))}
+              </span>
+            </h1>
 
-          <h1
-            aria-label="Aliou Mbow"
-            className="text-[clamp(4.5rem,17vw,13rem)]"
-          >
-            <span className="hero-word">
-              {firstNameChars.map((ch, i) => (
-                <span
-                  key={`f-${i}`}
-                  className="hero-char"
-                  style={{ '--i': i } as React.CSSProperties}
-                >
-                  {ch}
-                </span>
-              ))}
-            </span>{' '}
-            <span className="hero-word">
-              {lastNameChars.map((ch, i) => (
-                <span
-                  key={`l-${i}`}
-                  className="hero-char"
-                  style={{ '--i': i + 5 } as React.CSSProperties}
-                >
-                  {ch}
-                </span>
-              ))}
-            </span>
-          </h1>
+            <p className="font-bold text-[#fbbf24] text-[0.98rem] sm:text-[1.05rem] mt-2">
+              Management Informatisé des Organisations, marketing digital et community management.
+            </p>
 
-          <p className="font-bold text-[#fbbf24]">
-            Management Informatisé des Organisations, marketing digital et community management.
-          </p>
-
-          <div>
-            <MagneticLink href={DRIVE_URL} external>
-              Voir mes projets
-            </MagneticLink>
-            <MagneticLink href={WHATSAPP_URL} external>
-              M’écrire sur WhatsApp
-            </MagneticLink>
-          </div>
-
-          <div className="flex flex-wrap gap-6 sm:gap-10 mt-14">
             <div>
-              <b className="block font-[Anton,Impact,sans-serif] text-[2.4rem] sm:text-[3rem] font-normal leading-none text-[#10b981]">
-                3e
-              </b>
-              année de MIO
+              <MagneticLink href={DRIVE_URL} external>
+                Voir mes projets
+              </MagneticLink>
+              <MagneticLink href={WHATSAPP_URL} external>
+                M’écrire sur WhatsApp
+              </MagneticLink>
             </div>
-            <div>
-              <AnimatedCounter target={3} />
-              commissions
-            </div>
-            <div>
-              <AnimatedCounter target={10} suffix="+" />
-              outils et bases
+
+            <div className="portfolio-hero-stats flex flex-wrap gap-6 sm:gap-10 mt-10 sm:mt-14">
+              <div>
+                <b className="block font-[Anton,Impact,sans-serif] text-[2.2rem] sm:text-[3rem] font-normal leading-none text-[#10b981]">
+                  3e
+                </b>
+                année de MIO
+              </div>
+              <div>
+                <AnimatedCounter target={3} />
+                commissions
+              </div>
+              <div>
+                <AnimatedCounter target={10} suffix="+" />
+                outils et bases
+              </div>
             </div>
           </div>
         </section>

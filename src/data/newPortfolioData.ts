@@ -11,7 +11,7 @@ export const EMAIL = 'mbowpapealiou@gmail.com';
 export const PHONE_DISPLAY = '+221 78 333 31 75';
 export const PHONE_HREF = 'tel:+221783333175';
 export const LINKEDIN_URL = 'https://linkedin.com/in/aliou-mbow-4b5ba7350';
-export const PORTRAIT_SRC = '/images/aliou-mbow-af32.webp';
+export const PORTRAIT_SRC = '/images/aliou-mbow-af32.webp?v=2';
 
 export const navLinks = [
   { href: '#apropos', label: 'À propos' },

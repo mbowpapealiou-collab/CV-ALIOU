@@ -43,58 +43,262 @@
 
 .portfolio-hero {
   position: relative;
-  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  padding-top: 84px;
+  padding-bottom: 64px;
   overflow: hidden;
-  background: radial-gradient(circle at 80% 30%, #7c2d12, transparent 60%);
+  background: radial-gradient(circle at 75% 32%, rgba(154, 52, 18, 0.55), transparent 58%);
 }
 
-.portfolio-hero > * {
+.portfolio-hero-content {
   position: relative;
   z-index: 2;
 }
 
-.portfolio-giant {
+.portfolio-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  margin: 4px auto 18px;
+  padding-top: 12px;
+  isolation: isolate;
+}
+
+.portfolio-aura {
   position: absolute;
   z-index: 0;
-  top: 70px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-family: 'Anton', Impact, sans-serif;
-  font-size: 22vw;
-  line-height: 1;
-  text-transform: uppercase;
-  color: #ea580c;
-  opacity: 0.8;
-  user-select: none;
+  left: 50%;
+  top: 52%;
+  width: min(72vw, 300px);
+  height: min(72vw, 300px);
+  transform: translate(-50%, -50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(249, 115, 22, 0.44) 0%,
+    rgba(234, 88, 12, 0.22) 42%,
+    transparent 72%
+  );
+  filter: blur(28px);
   pointer-events: none;
 }
 
-.portfolio-portrait {
+.portfolio-giant-wrap {
+  position: absolute;
   z-index: 1;
+  left: 50%;
+  top: 44%;
+  width: 140vw;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.portfolio-giant {
   display: block;
-  width: min(100%, 430px);
-  margin: 40px auto -60px;
-  -webkit-mask-image: linear-gradient(#000 70%, transparent);
-  mask-image: linear-gradient(#000 70%, transparent);
+  white-space: nowrap;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(4.2rem, 21vw, 13.5rem);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: linear-gradient(
+    90deg,
+    #c2410c 0%,
+    #f97316 32%,
+    #fbbf24 50%,
+    #f97316 68%,
+    #c2410c 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.92;
+  filter: drop-shadow(0 12px 30px rgba(234, 88, 12, 0.28));
+}
+
+.portfolio-giant-outline {
+  display: block;
+  white-space: nowrap;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(4.2rem, 21vw, 13.5rem);
+  line-height: 0.88;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1.5px rgba(249, 115, 22, 0.36);
+  opacity: 0.7;
+}
+
+.portfolio-portrait {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: min(52vw, 220px);
+  height: auto;
+  object-fit: contain;
+  object-position: top center;
+  margin: 0 auto;
+  filter: drop-shadow(0 18px 32px rgba(2, 6, 23, 0.78));
+  -webkit-mask-image: linear-gradient(#000 78%, transparent 100%);
+  mask-image: linear-gradient(#000 78%, transparent 100%);
+}
+
+@media (max-width: 420px) {
+  .portfolio-portrait {
+    width: min(52vw, 198px);
+  }
+}
+
+@media (max-width: 899px) {
+  .portfolio-hero-content {
+    text-align: center;
+  }
+
+  .portfolio-hero-stats {
+    justify-content: center;
+  }
 }
 
 @media (min-width: 900px) {
-  .portfolio-portrait {
-    position: absolute;
-    right: 6%;
-    bottom: 0;
-    margin: 0;
-    height: 82%;
-    width: auto;
+  .portfolio-hero {
+    padding-top: 96px;
+    padding-bottom: 72px;
   }
 
-  .portfolio-hero > p,
-  .portfolio-hero > div:not(.portfolio-giant) {
-    max-width: 55%;
+  .portfolio-stage {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .portfolio-aura {
+    left: auto;
+    right: 6%;
+    top: 56%;
+    width: 460px;
+    height: 460px;
+    transform: translateY(-50%);
+  }
+
+  .portfolio-giant-wrap {
+    top: 36%;
+    width: 120vw;
+  }
+
+  .portfolio-giant,
+  .portfolio-giant-outline {
+    font-size: clamp(8.5rem, 18vw, 16.5rem);
+  }
+
+  .portfolio-portrait {
+    position: absolute;
+    right: max(3%, calc(50% - 560px));
+    bottom: 0;
+    margin: 0;
+    width: auto;
+    height: clamp(360px, 64vh, 520px);
+    -webkit-mask-image: linear-gradient(#000 82%, transparent 100%);
+    mask-image: linear-gradient(#000 82%, transparent 100%);
+  }
+
+  .portfolio-hero-content {
+    max-width: 56%;
+    text-align: left;
+  }
+}
+
+@keyframes giant-shimmer {
+  0% {
+    background-position: 0% 50%;
+    transform: translateX(-2.5%);
+  }
+  50% {
+    background-position: 100% 50%;
+    transform: translateX(2.5%);
+  }
+  100% {
+    background-position: 0% 50%;
+    transform: translateX(-2.5%);
+  }
+}
+
+@keyframes giant-drift-alt {
+  0% {
+    transform: translateX(3%);
+    opacity: 0.32;
+  }
+  50% {
+    transform: translateX(-3%);
+    opacity: 0.68;
+  }
+  100% {
+    transform: translateX(3%);
+    opacity: 0.32;
+  }
+}
+
+@keyframes aura-pulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    scale: 0.96;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.07;
+  }
+}
+
+@keyframes portrait-enter {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes portrait-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .portfolio-giant {
+    animation: giant-shimmer 9.5s ease-in-out infinite;
+  }
+
+  .portfolio-giant-outline {
+    animation: giant-drift-alt 11.5s ease-in-out infinite;
+  }
+
+  .portfolio-aura {
+    animation: aura-pulse 5.5s ease-in-out infinite;
+  }
+
+  .portfolio-portrait {
+    animation: portrait-enter 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+      portrait-float 5.5s ease-in-out 0.9s infinite;
   }
 }
 
@@ -286,15 +490,6 @@
 }
 
 @media (max-width: 600px) {
-  .portfolio-giant {
-    top: 60px;
-  }
-
-  .portfolio-portrait {
-    margin-top: 16px;
-    width: min(85%, 340px);
-  }
-
   .portfolio-btn {
     display: block;
     text-align: center;
