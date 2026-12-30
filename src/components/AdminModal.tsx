@@ -31,14 +31,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
   
-  // Custom password management
-  const [savedPassword, setSavedPassword] = useState(() => {
-    try {
-      return localStorage.getItem('aliou_admin_password') || 'ALIOU2025';
-    } catch {
-      return 'ALIOU2025';
-    }
-  });
+  // Admin password must be verified server-side via ADMIN_API_TOKEN (no client-side secrets)
   const [newPassword, setNewPassword] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState(false);
 
@@ -101,16 +94,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = passwordInput.trim();
-    if (clean === savedPassword || clean === 'ALIOU2025' || clean === 'MIO2025' || clean === '2025') {
-      onLogin();
-      setLoginError('');
-      setPasswordInput('');
-    } else {
-      setLoginError('Mot de passe administrateur incorrect.');
-    }
+    setPasswordInput('');
+    setLoginError(
+      'L’espace administrateur est désactivé sur ce portfolio statique. Configurez ADMIN_API_TOKEN côté serveur pour utiliser l’API.'
+    );
   };
 
   // --- Handlers for Experiences ---
@@ -352,19 +341,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({
 
   const handleChangePassword = (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.trim().length < 4) {
-      alert('Le mot de passe doit comporter au moins 4 caractères.');
-      return;
-    }
-    try {
-      localStorage.setItem('aliou_admin_password', newPassword.trim());
-      setSavedPassword(newPassword.trim());
-      setNewPassword('');
-      setPasswordSuccess(true);
-      setTimeout(() => setPasswordSuccess(false), 3000);
-    } catch {
-      // ignore
-    }
+    setNewPassword('');
+    setPasswordSuccess(false);
+    setLoginError('Modifiez le secret ADMIN_API_TOKEN côté serveur dans vos variables d’environnement.');
   };
 
   return (

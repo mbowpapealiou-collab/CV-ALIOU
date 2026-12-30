@@ -37,10 +37,9 @@ export function normalizePhotoUrl(url: string | null | undefined): string {
   }
 
   if (
-    trimmed.startsWith('data:image/') ||
+    /^data:image\/(jpeg|png|webp|gif);base64,/i.test(trimmed) ||
     trimmed.startsWith('https://') ||
-    trimmed.startsWith('http://') ||
-    trimmed.startsWith('/')
+    (trimmed.startsWith('/') && !trimmed.startsWith('//'))
   ) {
     return trimmed;
   }

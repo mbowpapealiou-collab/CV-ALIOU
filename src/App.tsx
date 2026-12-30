@@ -50,7 +50,9 @@ function Marquee({
               className={`logo-figure ${item.isDup ? 'logo-dup' : ''}`}
               aria-hidden={item.isDup || undefined}
             >
-              <img src={item.src} alt={item.alt} loading="lazy" />
+              <div className="logo-img-box">
+                <img src={item.src} alt={item.alt} loading="lazy" />
+              </div>
               <figcaption>{item.label}</figcaption>
             </figure>
           ))}
@@ -61,7 +63,9 @@ function Marquee({
               key={`${item.alt}-dup-${idx}`}
               className={`logo-figure ${item.isDup ? 'logo-dup' : ''}`}
             >
-              <img src={item.src} alt={item.alt} loading="lazy" />
+              <div className="logo-img-box">
+                <img src={item.src} alt={item.alt} loading="lazy" />
+              </div>
               <figcaption>{item.label}</figcaption>
             </figure>
           ))}
@@ -261,7 +265,7 @@ export default function App() {
 
   return (
     <>
-      <nav className="portfolio-nav fixed inset-x-0 top-0 z-50 flex items-center justify-between sm:justify-center gap-[6px] sm:gap-[18px] px-3 sm:px-[14px] py-[14px] text-[clamp(11px,3.5vw,14px)] sm:text-[14px]">
+      <nav className="portfolio-nav fixed inset-x-0 top-0 z-50 flex items-center justify-between sm:justify-center gap-[6px] sm:gap-[18px] px-3 sm:px-[14px] pb-[14px] text-[clamp(10.5px,3.2vw,14px)] sm:text-[14px]">
         {navLinks.map((link) => {
           const isActive = activeSection === link.href;
           return (
@@ -306,7 +310,7 @@ export default function App() {
 
             <h1
               aria-label="Aliou Mbow"
-              className="text-[clamp(3.6rem,15vw,11.5rem)]"
+              className="text-[clamp(3.2rem,14vw,11.5rem)]"
             >
               <span className="hero-word">
                 {firstNameChars.map((ch, i) => (
@@ -384,9 +388,9 @@ export default function App() {
         <section id="expertise" className="portfolio-section motion-section">
           <SectionBackdrop word="Expertise" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Expertise</SectionHeading>
+            <SectionHeading className="text-[clamp(2.5rem,9vw,7rem)]">Expertise</SectionHeading>
 
-            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">
               {expertiseCards.map((card, i) => (
                 <div
                   key={card.title}
@@ -400,24 +404,30 @@ export default function App() {
             </div>
 
             <div className="expertise-group reveal-up" style={{ '--delay': '80ms' } as React.CSSProperties}>
-              <h3 className="expertise-subtitle text-[1.8rem] mt-12 mb-4">Régies publicitaires</h3>
+              <h3 className="expertise-subtitle text-[clamp(1.25rem,4.5vw,1.8rem)] mt-10 sm:mt-12 mb-3">
+                Régies publicitaires
+              </h3>
               <Marquee items={regiesLogos} repeat={3} className="expertise-marquee" />
             </div>
 
             <div className="expertise-group reveal-up" style={{ '--delay': '120ms' } as React.CSSProperties}>
-              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">Réseaux sociaux</h3>
+              <h3 className="expertise-subtitle text-[clamp(1.25rem,4.5vw,1.8rem)] mt-8 sm:mt-10 mb-3">
+                Réseaux sociaux
+              </h3>
               <Marquee items={socialLogos} className="expertise-marquee" reverse />
             </div>
 
             <div className="expertise-group reveal-up" style={{ '--delay': '160ms' } as React.CSSProperties}>
-              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">
+              <h3 className="expertise-subtitle text-[clamp(1.25rem,4.5vw,1.8rem)] mt-8 sm:mt-10 mb-3">
                 Montage vidéo et motion design
               </h3>
               <Marquee items={videoLogos} repeat={4} className="expertise-marquee" />
             </div>
 
             <div className="expertise-group reveal-up" style={{ '--delay': '200ms' } as React.CSSProperties}>
-              <h3 className="expertise-subtitle text-[1.8rem] mt-10 mb-4">Outils</h3>
+              <h3 className="expertise-subtitle text-[clamp(1.25rem,4.5vw,1.8rem)] mt-8 sm:mt-10 mb-3">
+                Outils
+              </h3>
               <Marquee items={toolLogos} className="expertise-marquee" reverse />
             </div>
           </div>
@@ -427,7 +437,7 @@ export default function App() {
         <section id="langages" className="portfolio-section-compact motion-section bg-[#0b1224]">
           <SectionBackdrop word="Langages" variant="compact" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[2.2rem] sm:text-[2.8rem]">Langages</SectionHeading>
+            <SectionHeading className="text-[clamp(1.85rem,6vw,2.8rem)]">Langages</SectionHeading>
             <Marquee items={languageLogos} />
           </div>
         </section>
@@ -436,7 +446,7 @@ export default function App() {
         <section id="organisations" className="portfolio-section-compact motion-section bg-[#0b1224]">
           <SectionBackdrop word="Organisations" variant="compact" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[2.2rem] sm:text-[2.8rem]">
+            <SectionHeading className="text-[clamp(1.85rem,6vw,2.8rem)]">
               Entreprise, associations et formation
             </SectionHeading>
             <Marquee items={organizationLogos} className="marquee-slow" reverse />
@@ -473,8 +483,8 @@ export default function App() {
         <section id="projets" className="portfolio-section motion-section bg-[#0b1224]">
           <SectionBackdrop word="Projets" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Projets</SectionHeading>
-            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(260px,1fr))]">
+            <SectionHeading className="text-[clamp(2.5rem,9vw,7rem)]">Projets</SectionHeading>
+            <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,260px),1fr))]">
               {projects.map((project, i) => (
                 <a
                   key={project.title}
@@ -523,8 +533,8 @@ export default function App() {
         <section id="methode" className="portfolio-section motion-section bg-[#9a3412]">
           <SectionBackdrop word="Méthode" variant="warm" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">Ma méthode</SectionHeading>
-            <ol className="list-none p-0 grid gap-5 grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+            <SectionHeading className="text-[clamp(2.5rem,9vw,7rem)]">Ma méthode</SectionHeading>
+            <ol className="list-none p-0 grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
               {methodSteps.map((step, i) => (
                 <li
                   key={step.number}
@@ -544,7 +554,7 @@ export default function App() {
         <section id="contact" className="portfolio-section motion-section">
           <SectionBackdrop word="Contact" />
           <div className="motion-section-inner">
-            <SectionHeading className="text-[clamp(3rem,9vw,7rem)]">
+            <SectionHeading className="text-[clamp(2.5rem,9vw,7rem)]">
               Travaillons ensemble
             </SectionHeading>
             <p className="contact-location reveal-up flex items-center gap-2.5 text-[1.08rem]">
